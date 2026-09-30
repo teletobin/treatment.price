@@ -614,7 +614,16 @@
   setInterval(autoSyncDaily,60000);
   autoSyncDaily();
 
-  pickBranch('홍대점');
+  // ✅ FIX: 저장된 지점을 먼저 확인하고 없을 때만 기본값 사용
+  function initBranch(){
+    var saved=localStorage.getItem(BK);
+    if(saved && ALL_BRANCHES.indexOf(saved)!==-1){
+      pickBranch(saved);
+    }else{
+      pickBranch('홍대점');
+    }
+  }
+  initBranch();
 </script>
 </body>
 </html>
