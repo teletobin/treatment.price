@@ -375,38 +375,69 @@
     "평택점","포항점","하남 미사점","홍대점"
   ];
 
-  var currentBranch='', allTreatments=[];
+  // ═══ 고정 시술 목록: 홈페이지 연동과 무관하게 항상 검색됨 ═══
+  // 추가/수정할 때는 아래 목록만 고치면 됩니다. (홈페이지에 같은 이름이 있으면 이 금액이 우선)
+  var FIXED_TREATMENTS = [
+    {name:'셀바이브 6분(프리미엄 LDM관리) 1회', price:'29,000원'},
+    {name:'셀바이브 6분(프리미엄 LDM관리) 5회', price:'139,000원'},
+    {name:'셀바이브 12분(프리미엄 LDM관리) 1회', price:'55,000원'},
+    {name:'셀바이브 12분(프리미엄 LDM관리) 5회', price:'250,000원'},
+    {name:'셀바이브 24분(프리미엄 LDM관리) 1회', price:'105,000원'},
+    {name:'셀바이브 24분(프리미엄 LDM관리) 5회', price:'500,000원'},
+
+    {name:'블리비V주사 (프리미엄 윤곽주사) 8cc 1회', price:'100,000원'},
+    {name:'블리비V주사 (프리미엄 윤곽주사) 3회', price:'250,000원'},
+
+    {name:'코 조각주사 1회', price:'55,000원'},
+    {name:'코 조각주사 3회', price:'99,000원'},
+
+    {name:'서브시전(모공흉터 부위 유착을 풀어주는 시술) 얼굴전체', price:'150,000원'},
+    {name:'서브시전(모공흉터 부위 유착을 풀어주는 시술) 1부위', price:'100,000원'},
+
+    {name:'엔바이론 이온자임(고농도 비타민 미백관리) 체험가', price:'69,000원'},
+    {name:'엔바이론 이온자임(고농도 비타민 미백관리) 1회', price:'79,000원'},
+    {name:'엔바이론 이온자임(고농도 비타민 미백관리) 5회', price:'390,000원'}
+  ];
+
+  var currentBranch='', allTreatments=[], hasRemote=false;
 
   function ck(b){return 'vd_'+b;} function tk(b){return 'vt_'+b;}
 
   function loadBranch(){
     var c=localStorage.getItem(ck(currentBranch));
-    if(c){try{merge(JSON.parse(c));updateSync();doSearch();return;}catch(e){}}
+    if(c){try{merge(JSON.parse(c));hasRemote=true;updateSync();doSearch();return;}catch(e){}}
     syncFromHomepage();
   }
 
+  // 홈페이지 데이터 + 고정 시술 합치기 (고정 시술이 항상 포함되며, 같은 이름이면 고정 금액 우선)
   function merge(data){
     var m=new Map();
-    data.forEach(function(i){m.set(i.name.replace(/\s+/g,'').toLowerCase(),i);});
+    (data||[]).forEach(function(i){m.set(i.name.replace(/\s+/g,'').toLowerCase(),i);});
+    FIXED_TREATMENTS.forEach(function(i){m.set(i.name.replace(/\s+/g,'').toLowerCase(),i);});
     allTreatments=Array.from(m.values());
   }
+
+  // 홈페이지 데이터가 없어도 고정 시술은 바로 검색되도록 초기화
+  merge([]);
 
   async function syncFromHomepage(){
     if(!currentBranch)return;
     var btn=document.getElementById('syncBtn'), area=document.getElementById('resultArea');
     if(btn.disabled)return;
     btn.disabled=true; btn.textContent='연동 중...';
-    if(!allTreatments.length) area.innerHTML='<div class="loading-box"><div class="spinner"></div>'+currentBranch+' 데이터를 가져오는 중...</div>';
+    if(!hasRemote) area.innerHTML='<div class="loading-box"><div class="spinner"></div>'+currentBranch+' 데이터를 가져오는 중...</div>';
     try{
       var res=await fetch(API_BASE+'/api/scrape-velyb?etc5='+encodeURIComponent(currentBranch));
       var data=await res.json();
-      if(data.error){if(!allTreatments.length)area.innerHTML='<div class="empty-state">데이터를 가져오지 못했습니다.</div>';return;}
+      if(data.error){doSearch();return;}
       var t=data.treatments||[];
       localStorage.setItem(ck(currentBranch),JSON.stringify(t));
       localStorage.setItem(tk(currentBranch),new Date().toISOString());
+      hasRemote=true;
       merge(t);updateSync();doSearch();
     }catch(e){
-      if(!allTreatments.length)area.innerHTML='<div class="empty-state">네트워크 오류. 다시 시도해주세요.</div>';
+      // 연동 실패해도 고정 시술은 계속 검색 가능
+      doSearch();
     }finally{btn.disabled=false;btn.textContent='업데이트';}
   }
 
